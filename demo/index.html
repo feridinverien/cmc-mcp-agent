@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMC MCP Agent — Live Market Data for LLMs</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, sans-serif; max-width: 880px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  h1 { font-size: 1.6rem; margin-bottom: .2rem; }
+  .sub { color: #666; margin-top: 0; }
+  .badge { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-weight: 700; font-size: .85rem; }
+  .badge.mock { background: #fff3cd; color: #664d03; border: 1px solid #ffda6a; }
+  .badge.live { background: #d1e7dd; color: #0f5132; border: 1px solid #75b798; }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; margin: 1rem 0; align-items: center; }
+  button, select, input { font: inherit; padding: .45rem .7rem; border-radius: 8px; border: 1px solid #888; background: inherit; color: inherit; }
+  button { cursor: pointer; font-weight: 600; }
+  button:hover { opacity: .85; }
+  pre { background: #111; color: #e8e8e8; padding: 1rem; border-radius: 10px; overflow: auto; max-height: 480px; font-size: .85rem; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .75rem; margin: 1rem 0; }
+  .card { border: 1px solid #888; border-radius: 10px; padding: .75rem; }
+  .card .sym { font-weight: 800; }
+  .card .price { font-size: 1.25rem; font-weight: 700; }
+  .up { color: #198754; } .down { color: #dc3545; }
+  code { background: #eee; color: #111; padding: .1rem .35rem; border-radius: 5px; }
+  footer { margin-top: 2rem; font-size: .85rem; color: #666; }
+</style>
+</head>
+<body>
+<h1>CMC MCP Agent</h1>
+<p class="sub">A CoinMarketCap MCP server — live market data in front of an LLM.
+Track: <strong>AI Agents and Automation</strong> · DoraHacks “Build with CMC”.
+The demo shows the four tools covered by the free Basic plan.
+<code>get_trending</code> also exists in the MCP server, but it needs a
+Startup plan or higher — on a free Basic key it returns 403, so it is not
+offered here.</p>
+
+<p>Data mode: <span id="modeBadge" class="badge mock">checking…</span>
+<span id="modeNote"></span></p>
+
+<div class="row">
+  <label>Tool
+    <select id="tool">
+      <option value="get_top_cryptos">get_top_cryptos — top coins by market cap</option>
+      <option value="get_quotes">get_quotes — price for BTC, ETH, SOL</option>
+      <option value="get_global_metrics">get_global_metrics — total market cap &amp; dominance</option>
+      <option value="get_fear_greed">get_fear_greed — Fear &amp; Greed index</option>
+    </select>
+  </label>
+  <label>Limit <input id="limit" type="number" value="5" min="1" max="100" style="width:4.5rem"></label>
+  <button id="run">Run tool</button>
+</div>
+
+<div id="cards" class="cards"></div>
+<pre id="out">Press “Run tool” to call the MCP server’s HTTP bridge.
+The raw CoinMarketCap response envelope ({ data, status }) appears here.</pre>
+
+<h2>How this demo works</h2>
+<p>This page calls the server’s HTTP bridge (<code>POST /api/tools/&lt;name&gt;</code>),
+which runs the same tool code as the MCP server (<code>src/mcp-server.js</code>, stdio JSON-RPC).
+In <strong>mock mode</strong> (<code>MOCK=true</code>) it returns realistic sample data with no API key.
+In <strong>live mode</strong> (<code>CMC_LIVE_HELPER=true</code>) each call is served by the
+secure <code>cmc.py</code> helper, which fetches the stored CoinMarketCap credential via the
+surrogate exchange — the key never appears in an environment variable, a file, or any response.
+(You can also run live with your own key via <code>CMC_API_KEY</code>.)
+The badge above always tells you which one you are looking at.</p>
+
+<h2>Use it from an MCP client</h2>
+<pre>{
+  "mcpServers": {
+    "cmc": {
+      "command": "node",
+      "args": ["/path/to/cmc-build/src/mcp-server.js"],
+      "env": { "MOCK": "true" }
+    }
+  }
+}</pre>
+<p>For live data, replace <code>"env"</code> with <code>{ "CMC_API_KEY": "your-key" }</code>.
+Then ask the LLM, e.g. <em>“What are the top 5 cryptos by market cap right now?”</em></p>
+
+<footer>
+  Data: CoinMarketCap API (<a href="https://coinmarketcap.com/api/documentation/v1/">docs</a>).
+  Endpoints shown here: <code>/v1/cryptocurrency/listings/latest</code>,
+  <code>/v2/cryptocurrency/quotes/latest</code>,
+  <code>/v1/global-metrics/quotes/latest</code>,
+  <code>/v3/fear-and-greed/latest</code> — all on the free Basic plan.
+  <code>/v1/cryptocurrency/trending/latest</code> is also wrapped by the MCP server
+  but needs a Startup plan or higher, so it is not part of this demo.
+  Mock values are static samples, not live prices.
+</footer>
+
+<script>
+const out = document.getElementById('out');
+const cardsEl = document.getElementById('cards');
+const badge = document.getElementById('modeBadge');
+const note = document.getElementById('modeNote');
+
+async function refreshMode() {
+  try {
+    const h = await (await fetch('/health')).json();
+    const isMock = h.mode === 'mock';
+    badge.textContent = isMock ? 'MOCK DATA' : 'LIVE DATA';
+    badge.className = 'badge ' + (isMock ? 'mock' : 'live');
+    note.textContent = isMock
+      ? ' — sample values, not live prices. Run the bridge with CMC_LIVE_HELPER=true for live data.'
+      : ' — real CoinMarketCap Pro API response (via the secure cmc.py helper; the key never leaves the credential store).';
+  } catch (e) {
+    badge.textContent = 'SERVER OFFLINE';
+    note.textContent = ' — start the bridge: MOCK=true node src/http-bridge.js';
+  }
+}
+
+function fmt(n) {
+  return n == null ? '—' : '$' + Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 });
+}
+
+function renderCards(tool, data) {
+  cardsEl.innerHTML = '';
+  const list = Array.isArray(data) ? data : null;
+  if (!list) return;
+  for (const c of list.slice(0, 6)) {
+    const q = c.quote && c.quote.USD;
+    if (!q) continue;
+    const pct = q.percent_change_24h;
+    const div = document.createElement('div');
+    div.className = 'card';
+    div.innerHTML = '<div class="sym">#' + c.cmc_rank + ' ' + c.symbol + ' <span style="font-weight:400">' + c.name + '</span></div>'
+      + '<div class="price">' + fmt(q.price) + '</div>'
+      + '<div class="' + (pct >= 0 ? 'up' : 'down') + '">' + (pct >= 0 ? '▲' : '▼') + ' ' + pct.toFixed(2) + '% (24h)</div>'
+      + '<div>MCap ' + fmt(q.market_cap) + '</div>';
+    cardsEl.appendChild(div);
+  }
+}
+
+document.getElementById('run').addEventListener('click', async () => {
+  const tool = document.getElementById('tool').value;
+  const limit = parseInt(document.getElementById('limit').value, 10) || 5;
+  const args = tool === 'get_quotes' ? { symbol: 'BTC,ETH,SOL' }
+    : tool === 'get_fear_greed' ? {}
+    : tool === 'get_global_metrics' ? { convert: 'USD' }
+    : { limit, convert: 'USD' };
+  out.textContent = 'Calling ' + tool + ' …';
+  try {
+    const res = await fetch('/api/tools/' + tool, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    });
+    const json = await res.json();
+    out.textContent = JSON.stringify(json, null, 2);
+    renderCards(tool, json.data && json.data.data);
+  } catch (e) {
+    out.textContent = 'Error: ' + e.message;
+  }
+});
+
+refreshMode();
+</script>
+</body>
+</html>

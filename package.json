@@ -1,0 +1,33 @@
+{
+  "author": "wood-woffy",
+  "bin": {
+    "cmc-mcp-agent": "src/mcp-server.js"
+  },
+  "dependencies": {},
+  "description": "CoinMarketCap MCP server: puts live CMC market data in front of an LLM via MCP tools, with an HTTP bridge and a static demo page. Built for the DoraHacks 'Build with CMC' hackathon, track: AI Agents and Automation.",
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "coinmarketcap",
+    "mcp",
+    "model-context-protocol",
+    "crypto",
+    "ai-agent"
+  ],
+  "license": "MIT",
+  "main": "src/mcp-server.js",
+  "name": "cmc-mcp-agent",
+  "scripts": {
+    "bridge": "node src/http-bridge.js",
+    "bridge:mock": "MOCK=true node src/http-bridge.js",
+    "check": "node --check src/cmc-client.js && node --check src/cmc-helper.js && node --check src/tools.js && node --check src/mcp-server.js && node --check src/http-bridge.js && node --check mock/cmc-mock.js && echo OK",
+    "smoke": "MOCK=true node scripts/smoke-test.js",
+    "start": "node src/mcp-server.js",
+    "start:mock": "MOCK=true node src/mcp-server.js",
+    "bridge:live": "CMC_LIVE_HELPER=true node src/http-bridge.js",
+    "start:live": "CMC_LIVE_HELPER=true node src/mcp-server.js"
+  },
+  "type": "commonjs",
+  "version": "0.1.0"
+}

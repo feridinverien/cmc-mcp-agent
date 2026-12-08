@@ -1,0 +1,6 @@
+
+> cmc-mcp-agent@0.1.0 bridge:live
+> CMC_LIVE_HELPER=true node src/http-bridge.js
+
+[cmc-mcp-agent] HTTP bridge listening on http://localhost:8787 (mode=live)
+[cmc-mcp-agent] Demo: http://localhost:8787/
